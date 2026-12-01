@@ -5,6 +5,7 @@ import mediapipe as mp
 VERDE = (0, 255, 0)
 VERMELHO = (0, 0, 255)
 BRANCO = (255, 255, 255)
+AMARELO = (0, 255, 255)
 PRETO = (0, 0, 0)
 
 FONTE = cv2.FONT_HERSHEY_SIMPLEX
@@ -89,6 +90,54 @@ def desenhar_contador(frame, repeticoes):
     y = altura_texto + margem
 
     _escrever_texto(frame, texto, (x, y), escala, VERDE, espessura)
+
+
+def desenhar_desempenho(frame, desempenho, meta=None):
+    """Bloco de desempenho abaixo do contador, alinhado a direita."""
+
+    _, largura, _ = frame.shape
+    escala_cheia, espessura_cheia, margem = _parametros_texto(frame)
+    escala = escala_cheia * 0.7
+    espessura = max(1, round(espessura_cheia * 0.7))
+
+    consistencia = desempenho.consistencia
+    medio = desempenho.intervalo_medio_s
+    ultimo = desempenho.ultimo_intervalo_s
+
+    linhas = [
+        (f"Intervalo medio: {medio:.1f}s" if medio is not None else "Intervalo medio: --", BRANCO),
+        (f"Ultimo intervalo: {ultimo:.1f}s" if ultimo is not None else "Ultimo intervalo: --", BRANCO),
+        (f"Consistencia: {consistencia:.0f}%" if consistencia is not None else "Consistencia: --", _cor_consistencia(consistencia)),
+    ]
+
+    if meta:
+        reps_ok = desempenho.repeticoes >= meta.repeticoes
+        cons_ok = consistencia is not None and consistencia >= meta.consistencia
+        linhas.append((f"Meta reps: {desempenho.repeticoes}/{meta.repeticoes}", VERDE if reps_ok else AMARELO))
+        linhas.append((f"Meta consist.: {meta.consistencia}%", VERDE if cons_ok else AMARELO))
+
+        if desempenho.meta_atingida(meta):
+            linhas.append(("META ATINGIDA!", VERDE))
+
+    # A primeira linha fica logo abaixo do contador de repeticoes
+    (_, altura_contador), _ = cv2.getTextSize("Ag", FONTE, escala_cheia, espessura_cheia)
+    (_, altura_linha), _ = cv2.getTextSize("Ag", FONTE, escala, espessura)
+    y = altura_contador + margem + margem // 2 + altura_linha
+
+    for texto, cor in linhas:
+        (largura_texto, _), _ = cv2.getTextSize(texto, FONTE, escala, espessura)
+        _escrever_texto(frame, texto, (largura - largura_texto - margem, y), escala, cor, espessura)
+        y += altura_linha + margem // 2
+
+
+def _cor_consistencia(consistencia):
+    if consistencia is None:
+        return BRANCO
+    if consistencia >= 80:
+        return VERDE
+    if consistencia >= 60:
+        return AMARELO
+    return VERMELHO
 
 
 def desenhar_texto_centralizado(frame, texto, posicao_vertical, cor=BRANCO, escala_relativa=1.0):

@@ -5,7 +5,8 @@ import cv2
 import mediapipe as mp
 from loguru import logger
 
-from src.cli import ler_args
+from src.banco.repositorio import salvar_treino
+from src.desempenho import montar_resultado
 from src.desenho import desenhar_texto_centralizado
 from src.exercicios import EXERCICIOS, SessaoExercicio
 from src.fonte import abrir_fonte
@@ -17,7 +18,7 @@ from src.pose import processar_pose
 class App:
     """Guarda o estado da execucao e trata cada quadro conforme o modo atual."""
 
-    def __init__(self, landmarker, reconhecedor, exercicio_inicial=None, tempo_posicionamento_s=3):
+    def __init__(self, landmarker, reconhecedor, exercicio_inicial=None, meta=None, tempo_posicionamento_s=3):
 
         self.landmarker = landmarker
         self.reconhecedor = reconhecedor
@@ -25,10 +26,12 @@ class App:
         self.inicio_posicionamento_ms = None
         self.mostrar_marcacoes = True
         self.tempo_posicionamento_s = tempo_posicionamento_s
+        self.meta = meta
+        self.resultados = []
 
         if exercicio_inicial:
             self.modo = "exercicio"
-            self.sessao = SessaoExercicio(EXERCICIOS[exercicio_inicial])
+            self.sessao = SessaoExercicio(EXERCICIOS[exercicio_inicial], meta)
         else:
             self.modo = "escolha"
             self.sessao = None
@@ -53,6 +56,7 @@ class App:
             return False
 
         if tecla == ord("b") and self.modo != "escolha":
+            self.finalizar_sessao()
             self.modo = "escolha"
             self.sessao = None
             self.confirmador = ConfirmadorGesto()
@@ -62,6 +66,15 @@ class App:
             self.mostrar_marcacoes = not self.mostrar_marcacoes
 
         return True
+
+    def finalizar_sessao(self):
+        """Guarda o resumo do exercicio atual (so se alguma repeticao foi feita)."""
+
+        if self.sessao is None or self.sessao.desempenho.repeticoes == 0:
+            return
+
+        self.resultados.append(montar_resultado(self.sessao.exercicio.nome, self.sessao.desempenho, self.meta))
+        self.sessao = None
 
     def _escolha(self, frame, imagem_np, timestamp):
 
@@ -78,7 +91,7 @@ class App:
             desenhar_texto_centralizado(frame, f"{nome}: {self.confirmador.progresso:.0%}", 0.30, (0, 255, 255))
 
         if exercicio_escolhido:
-            self.sessao = SessaoExercicio(EXERCICIOS[exercicio_escolhido])
+            self.sessao = SessaoExercicio(EXERCICIOS[exercicio_escolhido], self.meta)
             self.inicio_posicionamento_ms = timestamp
             self.modo = "posicionamento"
             logger.info(f"Exercicio escolhido: {self.sessao.exercicio.nome}")
@@ -96,6 +109,7 @@ class App:
 
         if restante <= 0:
             self.sessao.contador.zerar_contagem()
+            self.sessao.desempenho.iniciar(timestamp)
             self.modo = "exercicio"
         else:
             desenhar_texto_centralizado(frame, self.sessao.exercicio.nome, 0.10)
@@ -103,6 +117,10 @@ class App:
             desenhar_texto_centralizado(frame, str(math.ceil(restante)), 0.35, (0, 255, 255), 2.5)
 
     def _exercicio(self, frame, imagem_np, timestamp):
+
+        # Sem posicionamento (--exercicio), o treino comeca no primeiro quadro
+        if self.sessao.desempenho.inicio_ms is None:
+            self.sessao.desempenho.iniciar(timestamp)
 
         processar_pose(self.landmarker, self.mostrar_marcacoes, imagem_np, timestamp, frame, self.sessao, exibir_resultado=True)
 
@@ -120,23 +138,34 @@ def calcular_timestamp(ao_vivo, inicio_relogio, indice_do_quadro, fps, ultimo_ti
     return max(timestamp, ultimo_timestamp + 1)
 
 
-def executar():
+def salvar_resultados(resultados):
+    """Grava no banco sem derrubar o programa se o banco falhar (o resumo ainda aparece na tela)."""
 
-    argumentos = ler_args()
-    cap, ao_vivo = abrir_fonte(argumentos.fonte)
+    for resultado in resultados:
+        try:
+            salvar_treino(resultado)
+        except Exception:
+            logger.exception("Nao foi possivel salvar o treino no banco")
+
+
+def executar(fonte="0", exercicio=None, sem_espelho=False, meta=None):
+    """Abre a camera e roda o treino. Devolve os resultados dos exercicios feitos (ja salvos no banco)."""
+
+    cap, ao_vivo = abrir_fonte(fonte)
     opcoes_pose, opcoes_gestos = criar_opcoes()
 
-    espelhar = ao_vivo and not argumentos.sem_espelho
+    espelhar = ao_vivo and not sem_espelho
     fps = cap.get(cv2.CAP_PROP_FPS) or 30
     inicio_relogio = time.monotonic()
     ultimo_timestamp = -1
     indice_do_quadro = 0
+    app = None
 
     try:
         with mp.tasks.vision.PoseLandmarker.create_from_options(opcoes_pose) as landmarker, \
              mp.tasks.vision.GestureRecognizer.create_from_options(opcoes_gestos) as reconhecedor:
 
-            app = App(landmarker, reconhecedor, argumentos.exercicio)
+            app = App(landmarker, reconhecedor, exercicio, meta)
 
             while True:
 
@@ -167,3 +196,9 @@ def executar():
     finally:
         cap.release()
         cv2.destroyAllWindows()
+
+        if app is not None:
+            app.finalizar_sessao()
+            salvar_resultados(app.resultados)
+
+    return app.resultados if app else []
