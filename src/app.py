@@ -18,7 +18,7 @@ from src.pose import processar_pose
 class App:
     """Guarda o estado da execucao e trata cada quadro conforme o modo atual."""
 
-    def __init__(self, landmarker, reconhecedor, exercicio_inicial=None, meta=None, tempo_posicionamento_s=3):
+    def __init__(self, landmarker, reconhecedor, exercicio_inicial=None, meta=None, tempo_posicionamento_s=3, mostrar_dicas=True):
 
         self.landmarker = landmarker
         self.reconhecedor = reconhecedor
@@ -27,6 +27,7 @@ class App:
         self.mostrar_marcacoes = True
         self.tempo_posicionamento_s = tempo_posicionamento_s
         self.meta = meta
+        self.mostrar_dicas = mostrar_dicas
         self.resultados = []
 
         if exercicio_inicial:
@@ -45,7 +46,7 @@ class App:
         else:
             self._exercicio(frame, imagem_np, timestamp)
 
-        if self.modo != "escolha":
+        if self.modo != "escolha" and self.mostrar_dicas:
             desenhar_texto_centralizado(frame, "B: trocar exercicio", 0.93)
             desenhar_texto_centralizado(frame, "A: esqueleto", 0.89)
 
@@ -148,10 +149,30 @@ def salvar_resultados(resultados):
             logger.exception("Nao foi possivel salvar o treino no banco")
 
 
-def executar(fonte="0", exercicio=None, sem_espelho=False, meta=None):
-    """Abre a camera e roda o treino. Devolve os resultados dos exercicios feitos (ja salvos no banco)."""
+def abrir_gravador(caminho, fps, frame):
+    """Cria o arquivo de video de saida (mp4) com o tamanho do quadro."""
+
+    caminho.parent.mkdir(parents=True, exist_ok=True)
+    altura, largura, _ = frame.shape
+
+    gravador = cv2.VideoWriter(str(caminho), cv2.VideoWriter_fourcc(*"mp4v"), fps, (largura, altura))
+
+    if not gravador.isOpened():
+        raise SystemExit(f"Nao foi possivel criar o video de saida '{caminho}'.")
+
+    return gravador
+
+
+def executar(fonte="0", exercicio=None, sem_espelho=False, meta=None, arquivo_saida=None, ao_progresso=None):
+    """Abre a camera (ou video) e roda o treino. Devolve os resultados dos exercicios feitos (ja salvos no banco).
+
+    Com arquivo_saida, roda sem janela, o mais rapido possivel, e grava o video com os desenhos nesse arquivo.
+    ao_progresso(quadros_lidos, total_de_quadros) e chamado a cada quadro nesse modo (total pode ser 0).
+    """
 
     cap, ao_vivo = abrir_fonte(fonte)
+    total_quadros = int(cap.get(cv2.CAP_PROP_FRAME_COUNT) or 0)
+    gravador = None
     opcoes_pose, opcoes_gestos = criar_opcoes()
 
     espelhar = ao_vivo and not sem_espelho
@@ -165,7 +186,7 @@ def executar(fonte="0", exercicio=None, sem_espelho=False, meta=None):
         with mp.tasks.vision.PoseLandmarker.create_from_options(opcoes_pose) as landmarker, \
              mp.tasks.vision.GestureRecognizer.create_from_options(opcoes_gestos) as reconhecedor:
 
-            app = App(landmarker, reconhecedor, exercicio, meta)
+            app = App(landmarker, reconhecedor, exercicio, meta, mostrar_dicas=arquivo_saida is None)
 
             while True:
 
@@ -187,15 +208,26 @@ def executar(fonte="0", exercicio=None, sem_espelho=False, meta=None):
 
                 app.processar_quadro(frame, imagem_np, timestamp)
 
-                cv2.imshow("QuadroAtual", frame)
+                if arquivo_saida:
+                    if gravador is None:
+                        gravador = abrir_gravador(arquivo_saida, fps, frame)
+                    gravador.write(frame)
 
-                if not app.tratar_tecla(cv2.waitKey(1) & 0xFF):
-                    break
+                    if ao_progresso:
+                        ao_progresso(indice_do_quadro + 1, total_quadros)
+                else:
+                    cv2.imshow("QuadroAtual", frame)
+
+                    if not app.tratar_tecla(cv2.waitKey(1) & 0xFF):
+                        break
 
                 indice_do_quadro += 1
     finally:
         cap.release()
         cv2.destroyAllWindows()
+
+        if gravador is not None:
+            gravador.release()
 
         if app is not None:
             app.finalizar_sessao()
