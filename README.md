@@ -43,6 +43,14 @@ Sem argumentos, o programa abre um menu no terminal:
 
 Ao terminar (`Q` na janela do vídeo), o terminal mostra o resumo do treino com um gráfico dos intervalos entre repetições, e o treino é salvo no banco SQLite. Com `--sem-cli` o menu é pulado: só abre a câmera, com o desempenho no vídeo (o treino também é salvo).
 
+### Analisar um vídeo
+
+```bash
+uv run python main.py --video caminho/do/video.mp4
+```
+
+O terminal pergunta o exercício, se o treino é livre ou com meta (e, com meta, as repetições e a % de consistência). O vídeo é processado **sem janela**, o mais rápido possível, com barra de progresso. No fim, o programa mostra o resumo, salva o treino no histórico e gera um novo vídeo com esqueleto, ângulo, contador e desempenho em `videos/analisados/<nome>_analisado.mp4` (use `--saida caminho.mp4` para outro local). Esse vídeo você pode assistir, avançar e voltar em qualquer player.
+
 ### Opções
 
 | Opção | O que faz |
@@ -51,6 +59,8 @@ Ao terminar (`Q` na janela do vídeo), o terminal mostra o resumo do treino com 
 | `--fonte caminho/do/video.mp4` | Usa um arquivo de vídeo em vez da webcam |
 | `--exercicio agachamento` ou `--exercicio flexao` | Pula a escolha por gesto e já começa no exercício |
 | `--sem-espelho` | Não espelha a imagem da webcam (por padrão ela é espelhada) |
+| `--video caminho.mp4` | Analisa um vídeo pelo menu do terminal e gera um vídeo com os desenhos (veja acima) |
+| `--saida caminho.mp4` | Com `--video`, onde salvar o vídeo gerado |
 | `--sem-cli` | Pula o menu e só abre a câmera, com o desempenho mostrado no vídeo |
 
 Exemplos:
