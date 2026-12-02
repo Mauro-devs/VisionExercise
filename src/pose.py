@@ -70,3 +70,5 @@ def processar_pose(landmarker, mostrar_marcacoes, imagem_np, timestamp, frame, s
         sessao.desempenho.marcar_tempo(timestamp)
         desenhar_contador(frame, sessao.contador.contador)
         desenhar_desempenho(frame, sessao.desempenho, sessao.meta)
+
+    return valido

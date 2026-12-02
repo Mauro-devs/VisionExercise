@@ -22,6 +22,10 @@ class Configuracoes(BaseSettings):
     meta_repeticoes_padrao: int = Field(default=10, ge=1)
     meta_consistencia_padrao: int = Field(default=80, ge=1, le=100)
 
+    # Efeitos sonoros ligados ao abrir (a tecla S liga/desliga durante o treino) e volume de 0 a 1
+    sons_ativos: bool = True
+    volume_sons: float = Field(default=0.4, ge=0, le=1)
+
     # Quantos treinos aparecem no historico
     limite_historico: int = Field(default=10, ge=1)
 
