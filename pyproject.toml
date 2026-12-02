@@ -13,4 +13,5 @@ dependencies = [
     "rich>=15.0.0",
     "sqlalchemy>=2.0.58",
     "pydantic-settings>=2.15.0",
+    "sounddevice>=0.5.6",
 ]
