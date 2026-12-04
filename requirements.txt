@@ -2,12 +2,20 @@
 #    uv export --no-hashes --no-dev --no-emit-project -o requirements.txt
 absl-py==2.5.1
     # via mediapipe
+annotated-doc==0.0.6 ; python_full_version < '3.11'
+    # via typer
+annotated-doc==0.0.7 ; python_full_version >= '3.11'
+    # via typer
+annotated-types==0.8.0
+    # via pydantic
 certifi==2026.10.23
     # via mediapipe
 cffi==2.1.1
     # via sounddevice
 colorama==0.4.6 ; sys_platform == 'win32'
-    # via loguru
+    # via
+    #   loguru
+    #   typer
 contourpy==1.3.2 ; python_full_version < '3.11'
     # via matplotlib
 contourpy==1.3.3 ; python_full_version == '3.11.*'
@@ -22,14 +30,20 @@ fonttools==4.65.0 ; python_full_version < '3.11'
     # via matplotlib
 fonttools==4.68.0 ; python_full_version >= '3.11'
     # via matplotlib
+greenlet==3.5.6 ; (python_full_version < '3.11' and platform_machine == 'AMD64') or (python_full_version < '3.11' and platform_machine == 'WIN32') or (python_full_version < '3.11' and platform_machine == 'aarch64') or (python_full_version < '3.11' and platform_machine == 'amd64') or (python_full_version < '3.11' and platform_machine == 'ppc64le') or (python_full_version < '3.11' and platform_machine == 'win32') or (python_full_version < '3.11' and platform_machine == 'x86_64')
+    # via sqlalchemy
 kiwisolver==1.5.1
     # via matplotlib
 loguru==0.7.3
     # via vision-exercise
+markdown-it-py==4.3.0
+    # via rich
 matplotlib==3.10.9 ; python_full_version < '3.11'
     # via mediapipe
 matplotlib==3.11.2 ; python_full_version >= '3.11'
     # via mediapipe
+mdurl==0.1.2
+    # via markdown-it-py
 mediapipe==1.2.0
     # via vision-exercise
 numpy==2.2.6 ; python_full_version < '3.11'
@@ -70,16 +84,55 @@ pycparser==3.11 ; python_full_version < '3.11' and implementation_name != 'PyPy'
     # via cffi
 pycparser==3.12 ; python_full_version >= '3.11' and implementation_name != 'PyPy'
     # via cffi
+pydantic==2.14.4
+    # via
+    #   pydantic-settings
+    #   typer
+pydantic-core==2.50.5
+    # via pydantic
+pydantic-settings==2.15.0 ; python_full_version < '3.11'
+    # via vision-exercise
+pydantic-settings==2.16.3 ; python_full_version >= '3.11'
+    # via vision-exercise
+pygments==2.21.0
+    # via rich
 pyparsing==3.3.3
     # via matplotlib
 python-dateutil==3.0.0 ; python_full_version < '3.11'
     # via matplotlib
 python-dateutil==4.0.0 ; python_full_version >= '3.11'
     # via matplotlib
+python-dotenv==1.2.4
+    # via pydantic-settings
+rich==15.0.0
+    # via
+    #   typer
+    #   vision-exercise
+shellingham==1.5.4
+    # via typer
 six==1.17.0 ; python_full_version < '3.11'
     # via python-dateutil
 sounddevice==0.5.6
     # via mediapipe
+sqlalchemy==2.0.58 ; python_full_version < '3.11'
+    # via vision-exercise
+sqlalchemy==2.1.9 ; python_full_version >= '3.11'
+    # via vision-exercise
+typer==0.29.1 ; python_full_version < '3.11'
+    # via vision-exercise
+typer==0.29.3 ; python_full_version >= '3.11'
+    # via vision-exercise
+typing-extensions==4.16.0
+    # via
+    #   pydantic
+    #   pydantic-core
+    #   pydantic-settings
+    #   sqlalchemy
+    #   typing-inspection
+typing-inspection==0.4.5
+    # via
+    #   pydantic
+    #   pydantic-settings
 tzdata==2026.6
     # via python-dateutil
 win32-setctime==1.2.1 ; sys_platform == 'win32'

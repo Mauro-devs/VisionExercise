@@ -5,6 +5,7 @@ from src.desenho import (
     desenhar_angulo,
     desenhar_aviso,
     desenhar_contador,
+    desenhar_desempenho,
     desenhar_esqueleto,
     landmarks_p_pixels,
 )
@@ -35,9 +36,14 @@ def processar_pose(landmarker, mostrar_marcacoes, imagem_np, timestamp, frame, s
     if sessao.monitor.pausado and not estava_pausado:
         logger.info("Contagem pausada: corpo fora do quadro ou postura incompativel")
 
+    # Tempo parado nao entra no calculo do intervalo entre repeticoes
+    if not valido:
+        sessao.desempenho.interromper()
+
     # Ao voltar de uma pausa, o contador volta a esperar a pessoa em pe, para nao contar uma repeticao que nao viu inteira
     if voltou:
         sessao.contador.reiniciar_estado()
+        sessao.desempenho.interromper()
         logger.info("Corpo valido de novo: contagem retomada")
 
     if presente:
@@ -53,11 +59,16 @@ def processar_pose(landmarker, mostrar_marcacoes, imagem_np, timestamp, frame, s
                 angulo_suavizado = sessao.suavizador.suavizar(angulo_encontrado, timestamp)
                 if mostrar_marcacoes:
                     desenhar_angulo(frame, pontos_px[articulacao], angulo_suavizado)
-                sessao.contador.atualizar(angulo_suavizado)
+                if sessao.contador.atualizar(angulo_suavizado) and exibir_resultado:
+                    sessao.desempenho.registrar_repeticao(timestamp)
         else:
             desenhar_aviso(frame, motivo)
     elif exibir_resultado:
         desenhar_aviso(frame, "Contagem pausada" if sessao.monitor.pausado else "Pessoa nao detectada!!")
 
     if exibir_resultado:
+        sessao.desempenho.marcar_tempo(timestamp)
         desenhar_contador(frame, sessao.contador.contador)
+        desenhar_desempenho(frame, sessao.desempenho, sessao.meta)
+
+    return valido

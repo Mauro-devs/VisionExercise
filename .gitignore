@@ -2,3 +2,7 @@
 __pycache__/
 *.pyc
 models/
+.env
+dados/
+*.db
+videos/analisados/
